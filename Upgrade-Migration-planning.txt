@@ -1,0 +1,37 @@
+Firstly perform a code review and optimize and investigate if a refactor of current code is required, atleast review it for best practices, comments, variable names, and logic, remove commented out code,  and identify any oppurtunities to improve the code or solidify elements such as error handling / debug optuput capture.
+
+Secondly Review and document what will be required to complete the following future state scenario. Subsequently documenting any questions that will need decision point made and if any valueadd optimizations could be realized through added features.
+Currrent Deployment:-
+  arduino uno r4 mininna is the main unit or the controller with 6 direct tools.
+  it is monitoring/managing on 1 side of the shop. with a remote arduino nano acting as a proxy for 2 tools (1 gate) communicating back to the primary via serial. therse 2 tools are on the other side of the shop.
+  All tools/out/inlets leading back to one dust extrator unit via 100mm pipe
+Future State:-
+  Implement 2 Dust extractor/vacuum units. one for the large tools i.e. ~100mm outlet'd tools
+  and one is more of a dust vacuam for ~40mm ducting. 2 different machines, High Volume-low flow vs High Flow-Low Volume.
+
+  * To achieve this 2 Arduino uno's will be implemented effectively rolling out 
+    this codebase to 2 devices, each with their own set of tool and gate definitions
+    for it's own vac, basically like the framework currently in place but the tool list
+    will be slimmed (kinda). 
+      - Also making the sawie mini device redundant.
+    * The 100mm dust unit with move over to the tablesaw side of the room, 
+      for the tablesaw, cnc and then will re-use the cross room duct 
+      currently in place to connect the router to that extraction unit.
+    * The Vac unit will be impllemented where the current extractor is/was 
+      and will then only have 5 tools remaining defined in it's configuration.
+
+  Braindump:- outstanding questions
+  * will the remote arduino be needed to move accross to the router to proxy the 
+  tool as per the current operating model today?
+  - No but Yes maybe? In looking at the reason the nano(sawie) was created, 
+    it was not due to having a single duct connected to a tool, it came from having to 
+    proxy the long wires accross the room and not being able to support the signal stabilily
+    to both/either a servo for the tool gate and/or the power monitoring/trigger sensor 
+    that acompanies the tool. Even if the 5V was sourced on the other side of the room the 
+    signal loss over the line was too great.
+  Is there any link / comms between the 2 master uno's needed? 
+    No but as above a nano proxy style device may still be a usefull optional component 
+  Are their optimizations that can be realized by integrating the 2 uno's together?
+
+compare the platformio configuration stored under vscode, etc against project files/settings
+from the tbale tennis robot upgrade project folders, to emulate the success factors in that process

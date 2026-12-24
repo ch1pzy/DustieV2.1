@@ -1,0 +1,478 @@
+/*
+       12345678901234567890
+      ______________________
+      |"Tool Name"  @ 2.63A|                                     (Do we extend the limit of 9 Characters for Tool name to )
+      |%MM:SS Active, Stop?|                                      Count-up Timer
+      |Gate Cfg  XXOXXOOXXX|
+      |Cur State XXOXXOOXXX|                                      Do i make this optional to display, i.e. the stop text needs to show selected via inverse colours and then up down navigation moves between selectable items
+      |____________________|
+      ______________________
+      |Ending...Cancel?    |                                      Count-down timer to extractor shutdown
+      |MM:SS,              |                                     **** Need to implement / turn on Cursor Blink function Here in LCD Class
+      |Gate Cfg  XXOXXOOXXX|
+      |Cur State XXOXXOOXXX|
+      |____________________|
+      ______________________
+      |Attention! Gate     |                                     (Do we implement a limit of 9 Characters for Tool namee)
+      |Continue? NO |      |                                     **** Need to implement / turn on Cursor Blink function Here in LCD Class
+      |Gate Cfg  XXOXXOOXXX|
+      |Cur State XXOXXOOXXX|
+      |____________________|
+       100mm yGate                                                8 char's remaining, 9 including the space.
+       35mm Gate   RoutFnce
+*/
+//Features Still to add
+      // 1. ^ a Enable/Disable flag (per tool) so as to take a gate or tool out of the system temporarily. Should be configurable in EEPROM
+      //    - This should disable the tool from being triggered by it's sensor in addition to disabling the tool from being selected in the menu.
+      // 2. ^ Finish implementing manual gate control menu items
+      //    - currently works but just needs polish to the display, which possibly overlaps other items, showing the current menu item state or action tobe taken (based on current state) if ok is selected
+      // 3. ^ Usind double datatype with tool_threshold for decimal amp thresholds back inti eeprom with eepromex
+      // 4. X case CmdCfgStop (Extractor Shutdown timer ) & case CmdCfgAlarm (Alarm Buzzer On/Off). Both to be stored in EEPROM also.
+      // 5. X Potentially add Servo COnfiguration INO into this project as a menu function but as a modifer to the actual servo config parameters stored in eeprom and used by the system?
+      // 6. X update tool thresholds via lcd menu system
+      // 7. X function within the config menu, to dump all eeprom stored array's to serial ... or basically the runtime version of which
+      // 8. X A number of repeated code blocks probably need to be made into functions or expand some current functions such as the tool error handler to input different error types
+// 9. complete overall UAT and compile list of scenarios to test, i.e. when a tool is manually started what happens with triggers, for same and/or diff tool?
+//    > Test Servo controller time changes and then if I need a per servo value in Tool Struct or global is fine
+// 10. ^update the display layout to factor extra space with 2004 lcd 
+      // 11. ^! show Tool Current draw when triggered
+// 12. Start/Stop vac > skip all other normal checks but still confirm if atleast 1 gate is open?
+// 13. UI Enhancement, e.g. Tool Enabled/Disabled flags being displayed inline on the menu, etc.
+
+// Debugging - 
+      > ^ Change Verbose or create new logging level for Current Sensor Output...
+      > ^ Add output to the gate control function for when it's called and it's action
+      > ^ CHange / re-classify the logging level for the button output 
+      > Create a more strictly debug level - for items like 
+            > ^ interupt + change wording
+            > ^ Button Queue + change wording
+            >  
+tablesaw breakout - servo not powered /functioning... seems like sensor was working, need to confirm endstop
+      >>> ^ fixed i think, Seems like triggered launch of tablesaw looped during auto shutdown, kept looping "stopping extraction" "triggered sensor current"
+
+>>> Random Gate leds going blank after gates move need to capture specifics for this
+
+//     > ^ impliment led blink routine (non blocking) for primary gate led if error state on that gate
+      // ^Gate struct  
+      // ^   > Enabled / DIsabled check in activate tool routine > bypass disabled gates
+      // ^   > initGates routine, lookup if gate disabled and set init position to configured disable lock pos.
+
+//     > NEOPIXELS to show theartre scrolling lights WHEN RUNNING
+      // neopixels
+      // ^    > choose colour for extractor active? and which pixels? 
+      // ^   > make disabled gates blue           
+
+
+
+
+Errors to resolve
+      >> looping "entered app_tool_error state  
+            > lcd being updated at non-stop in this status
+            > unable to break out from this status, answering yes and no to the error ignore questions result in remaining in the loop
+
+      >> on startup most leds are black until each endstop is manually toggled betweeen states
+
+      >> on gate error, the gate led doesn't blink...
+
+      Gate x "has been manually opened via menu item floods the screen also when a manual gate is attempted to be opened
+            > also the lcd doesn't appropriately update to reflect the gate status nor flip to then asking if the closed gate should be opened or vice versa
+            
+
+      >> Need a configuration item per gate which defines if a GPIO High or Low is Gate Open vs Closed to cater for different types of endstops
+
+
+
+
+
+>>>>> ^ CHANGE DIGITAL SERVOS TO ANALOG JR'S
+
+>>>> need to print/design an outer plug for the 3way 35mm splitter to block some of them off just in case
+
+>>>>> Need to print / design an adaptor for the floor vac and hore integrate the connection of it into the system?
+              >Possibly somehow to do with maybe not needing all 3 35mm ports (only 1 needed with magnetic connections... ALso have i printed enough of them?)
+              > for mitresaw is the tube big enough
+              Stationary floor sweep inlet????? instead of handsander??? i.e. the spot you sweet everything too and the vac just sucks it in...
+>>>>> Hardware Wiring Ammendments        
+              // ^ Per tool shutdown value = mitresaw needs a larger timer value to other tools
+      // SSR Relay for extractor....... OR......... SSR from X10 module?
+              // acs-712 on 5V Regulator output to data-log servo current draw during gate open/close  
+              // atleast check with the rc charger as a power supply cause it will display the current draw
+      // finish re-doing analog input pin breakout and similar gpio input breakout board for the uno R4 wifi
+      // reset button passout to the patch panel for startup access if the external power supply / uno launch problem persists, then this is required to work around it
+
+analogReadResolution(10) 1024
+analogReadResolution(12) 4096
+analogReadResolution(14) 16,384
+16bit                    65,536
+
+Troubleshoot >//      > Modify Tablesaw breakout board so the servo pins and endstop pins share VCC and GND which then isolates
+              // ^        All ANalog Sensors 5v and enables standart cat servo/endstop patch cable to be used un-modified
+
+// >> Does the overall process or current disparette start sequences (sensor triggered vs user initiated manually) need revisting to make them one and the same and nothing more than a flag on that wrapper that indentifies the initiator type for metrics.
+
+>>> METRICS / DATA CAPTURE
+ >> need to think about metrics for the system to gather to then review effectiveness and look for or help indentify areas for improvement.
+      >> time to live(time from tool start request (sensor/user initiated) to extractor running)
+            >> as per Above definition 
+            * what variables or struct entries do I need to create to say capture 
+                  tool initiate start time 
+                  eventual tool / extractor started up time
+                   if there was an error, what time did the error occur 
+                                          what time the error was resolved
+                    what the error was in a sense of gate et cetera >> output from the error state machine
+
+>>>> Core Extraction Process fundamentals
+      >> Ensure at least a minimum of one gate is open prior to running the extractor "or" a y-gate is in the position of an "open" style tool, like the hand sander that allows free/unrestricted air intake.
+      >> Preferably the configured gates for the tool that is requesting extraction have been opened
+            >> (confirmed the servo has finished moving into position) or 
+            >> (via a secondary endstop to validate the gate(s) fully open/closed position)
+      >> If initial check of gate config finds a mismatch (per the current code flow to date) does the system:
+            *  alert the user whilst similtaneously beginning a delay timer to recheck the gate config in a reasonable time period to account for any inconsistency's with requesting gate moves and then checking their state too quickly??
+            *  then clearing that alarm passively and beginning extraction without waiting for user intervention
+            *  If the second reasonable check still fails then does another timer kick in or is this step redumbdant????
+
+      for both startup and shutdown, various servo/gate instructions are using the "COMMAND AND ASSSUME COMPLETION "approach
+            A timed check of the gates after a reasonable period is needed. or validate that when the servocontroller.isMoving 
+            flag completes this matches the realworld and then use that to fire checking the gate is in the requested location
+
+      >> obviously the above needs to form a series of go/no-go approval steps before ultimately giving the order to invoke the start-up of the extractor
+
+      >> in a similar sense the shutdown of the extractor needs some defined rules or order of operation; which is more time/assumption based, rather than or without the approvals the start process uses
+            >> Initially the Post tool shutdown delay timer is fundamental not being bypassed and is the precursor to all other steps
+            >> once timer expires, the extractor relay is switched Off
+        *   >> need to time how long the extractor takes to wind down and then pick an arbitary buffer as a control around this process step.
+            >> after that stage, then "reset" any gates back to default in a sense of how the system was prior to the starting of extraction.
+                  >> this is also core in trying to ensure the fastest possible to time to live(time from tool start request (sensor/user initiated) to extractor running)
+
+      >> Is there a need to add a configuration variable to the gateconfig struct for 
+      HIGH/TRUE == closed gate or LOW/FALSE == closed gate to allow for synergy between different styles of end stops
+      how to achieve this 
+
+      >> need to expand app-tool-error for multi error sources and make it a proper handler to format error display, add additional details, ie which gates or change led states
+      error code no. system???
+      initiators
+            tool start
+            tool stop
+            gate config error (onstart)
+            gate close error on shutdown
+            various other validation errors
+
+>>>>> ##### NEED TO CHECK AND BE CONGNIZANT OF "IS THERE A DIFFERENCE BETWEEN THE GATESTATES ARRAY AND THE ACTUAL GATE STATES"
+      ##### just to ensure the errors have not crept in and coluding the process outcomes
+
+
+>>>> ARDUINO Cloud
+      ?? what can The Ardino Cloud offer me in terms of features or cloud variables.
+      > capturing data to be reviewed later IE historical data
+      > also what other refinements or streamlined configuration settings slash variables can I configure in the cloud
+       so rather than review objects what objects can I edit in the cloud
+        saving me having to create configuration menus and trees of settings that I can easily buy a browser modify
+>>>>> Or does a lightweight http interface on the esp of an arduino r4 wifi make a much more resilient
+      and less externally dependant system > probably yes.
+
+   /*
+    function > Refresh Extraction Active Display(Tool)
+       1234567890123456
+      __________________
+      |"Tool"     Stop?|                                     (Do we implement a limit of 9 Characters for Tool namee)
+      |MM:SS,XXOXXOOXXX|                                      Count-up Timer
+      |________________|
+      New 2004 LCD
+       01234567890123456789
+      ______________________
+      |"Tool"     Stop?    |                                     (Do we extend the limit of 9 Characters for Tool name to )
+      |MM:SS               |                                      Count-up Timer
+      |Gate Cfg  XXOXXOOXXX|
+      |Cur State XXOXXOOXXX|
+      |____________________|
+    function > Refresh Extraction Ending Display(Tool)
+      |1234567890123456
+      __________________
+      |Ending...Cancel?|                                      Count-down timer to extractor shutdown
+      |MM:SS,          |                                      Count-up Timer stopped don't refresh those chars on display
+      |________________|
+      1234567890123456
+      __________________
+      |Attention! Gate |                                     (Do we implement a limit of 9 Characters for Tool namee)
+      | Continue? NO   |                                      Count-up Timer
+      |________________|
+      ______________________
+      |Attention! Gate     |                                     (Do we implement a limit of 9 Characters for Tool namee)
+      |Continue? NO |      |                                     **** Need to implement / turn on Cursor Blink function Here in LCD Class
+      |Gate Cfg  XXOXXOOXXX|
+      |Cur State XXOXXOOXXX|
+      |____________________|
+  */
+
+Another approach not thought out before... due to "GateState" kinda governing servo movements... 
+      if a gate winds up somewhere the gatestates is unaware of or ignores or many other acctions, 
+      then the system will refuse to move a servo even if i physically know it needs to be moved.
+      >> however this may now be different with the new error handling system.
+
+  IMplementation plan for UAT Issues
+
+^ 1. Error Handling Loop (Critical)
+^ 2. Gate Initialization & State Validation
+  3. Gate State Mismatch Detection (Add new validation function)
+^ 4. Display Update Improvements
+^ 5. Endstop Polarity Configuration
+
+Implementation Plan:
+1. Error Handling Improvements
+      * Add error state machine with resolution tracking
+      * Implement error code system (enum) with detailed logging
+      * Add automatic recovery attempts before fatal errors
+2. State Validation System
+      * Create gate state validation subsystem
+      * Add pre-start check routine
+      * Implement timed revalidation during operation
+3. Display Architecture
+      * Create display state machine
+      * Implement viewport system for different screen types
+      * Add blink manager with centralized control
+Metrics Collection
+
+####
+// Add to Tool struct
+struct Tool {
+    char name[12];  // Extended from 9 characters
+    unsigned long start_time;
+    unsigned long extractor_start_time;
+    // ... existing fields ...
+};
+
+// In extractor start sequence
+void start_extractor(const Tool& tool) {
+    tool_metrics[tool.id].last_start = millis();
+    tool_metrics[tool.id].start_count++;
+    // ... existing start code ...
+}
+#####
+
+13/2/2025
+
+
+
+>> When running the tool “bandsaw” the display showed  "Tablesaw" and also indicated "STANDBY" instead of "RUNNING" 
+
+>> Gate Init still leaves the leds state Blank or black for any gates that are open, the closed gate leds do initialize by themselves
+ 
+>> After running tool ends, the old menu system/display is loaded
+
+>> When a fatal error occurs (error safe mode). how can that be escaped, without power cycling/reset.
+
+>> When Tool is requested to start up, the extractor starts almost immediately, after any gates movements are requested, but before any validation outcomes have been determined. also before any retry attempts.
+
+
+* After motor spin down, All gates Closed function was run. (Gate 2 Bandsaw) Servo no m/c, attempted  to close gate, couldn't / didn't but led 1 chg'd  to red, led 2 Green
+
+
+Test Case....
+
+1. All Gates Closed, verified from Debug +  
+or (Gate 0 + 2 open) Leds.  
+2. Initiate "Bandsaw" =>
+ Request 0 to close  then Failed  
+then Gate 1 to Open  
+Gate 2 to Close * 3.
+
+4. When Gate 0 closed by hand and Bandsaw  Open, we've Good and it starts....  
+but  
+
+
+circle back through entire codeset in dustie.io, none of the fixes last night actually achieve their intended outcome, they remove shitloads of valid and "NEEDED" code and simply cut a controller
+
+>>    New Display architecture needs to be rolled out accross the code base. i.e. there shouldn't be lcd.writes anywhere in functions other than subset of Displayhandler'S
+>>    Similar with Error Architecture, partly functional but disjointed due to AI having a right philosphy on one implementatoin and then reprioritizing later and wholesale'ly wiping out valid code
+            * need to ensure the right error level, etc is specified, 
+            * and how the handling is defined for those particular errors, ie user ack? continue. vs HALT and then hardware reset which is not error handling for the majority of errors
+>>    Gate COnfiguration / controllering... kinda 2 implementations that overlap or duplicate and share steps??? how to resolve this
+>>    LED Blinking... This was meant to blink only leds for those gate that had active errors for that gate.
+      currently the entire block of neopixels all become red in error conditions.... but also... dont blink.
+>>    Finally reformatting where functions are placed in the .ino file, do I establish the gateController class and move it to .h/.cpp files 
+            * Better comment desc next to functions to be esier to read/understand at a glance
+
+
+
+
+
+COnnect OE pin on the pwmServoDriver....
+Output Enable... pull the pin low to enable or have active servos, pulled high, all outputs are disabled
+
+
+pinMode(GateRedLed, OUTPUT); 
+digitalWrite(GateRedLed, LOW);                         // led off
+            digitalWrite(GateGreenLed, HIGH);  
+
+
+**** Is it worthwhile to keep yGates in the smae position after tool use incase the same tool is used again??? or if the tool is used twice in a row predicting use again?
+            >> and/or using the rtc clock, closing those gates after 30 minutes or some arbitary number... 
+            
+
+
+       1234567890123456
+      __________________
+      |Tool Consumption|                                     
+      |07.55amps << OFF|                                      
+      |________________|
+      __________________
+      |Tool Consumption|                                     
+      |07.55amps >> ON |                                      
+      |________________|
+      __________________
+      |Tool Consumption|                                     
+      |GPIO      >> ON |                                      
+      |________________|
+
+      
+            ______________________
+            |          Running   |
+            |          2.3A      |                                     (Do we extend the limit of 9 Characters for Tool name to )
+  Current   |                    |
+            |         CYC88% FULL|
+            |____________________|
+             01234567890123456789
+            ______________________
+            |#0-0.80a | #5-0.70a |                                     (Do we extend the limit of 9 Characters for Tool name to )
+ New        |#1-0.80a |          |                                      Count-up Timer
+ Sensor     |#2-0.80a | CYC-88%  | 
+ Page       |#3-0.80a | VAC-30%  |                                    ALTERNATE EVERY 60 SECONDS??
+            |____________________|
+             01234567890123456789
+            ______________________
+            |    #0 TableSaw     |
+ New        |   Running @ 2.3A   |    |   Stopping @ 00:10   |    |   SpinDown @ 00:10   |    |  Sleeping @ 04:35  |
+ Running    | # Start Errors - 2 |
+ Page       | VAC30%  CYC88% FULL|
+            |____________________|
+             01234567890123456789
+            ______________________
+            |  Last Tool Use #0  |
+ New        | Success @ 2.3A Max |
+ Post-Run   |   Start @ 02.56sec |
+ Stats      | VAC30%  CYC88% FULL|
+            |____________________|
+             01234567890123456789 
+                                    // Do I use a page system & left/right on home screen scrolls pages?
+                                          // Normal (Running) page 
+                                          // post run stats page
+                                          // Sensor page 
+                                          // duagnostic page >> sensor states/vsync states?         
+            ______________________
+            |Achtung! CGEROS  M  |                                     (Do we implement a limit of 9 Characters for Tool namee)
+ New        |vSync    001031452  |                                     **** Need to implement / turn on Cursor Blink function Here in LCD Class
+ Diagnostic |Gate Cfg  XXOXXOOXXX|
+ Page       |Cur State XXOXXOOXXX|
+            |____________________|      
+             01234567890123456789
+                                                                        // Do I use a page system & left/right on home screen scrolls pages?
+                                                                        // Normal (Running) page 
+                                                                        // post run stats page
+                                                                        // Sensor page 
+                                                                        // diagnostic page >> sensor states/vsync states?
+
+      Normal ending cycle
+      Tool stops > Triggers delay timer to turn off extractor after x number of seconds > relay turned off > spindown timer starts and continues for x nuber of seconds > then all gates are closed (or if the same tool has been used more than once in a row, then delay closing the gates for 30 minutes, so the next startup is faster )
+
+      08:43:42.731 -> CT | GPIO | STOP | RUN | SERVO
+08:43:42.731 -> ________________________________
+08:43:42.731 ->       0  |  0   |  1   |  0  | 0
+08:43:42.731 -> 0 | 0 | 1 | 0
+
+        // ###########################################################################################
+        // Need to be self reflective when debugging/Diagnosing a Failed Tool Start, take note of what
+        // *************PARTICULAR DATAPOINTS are the ones that PROVIDE THE VITAL CLUE *************** 
+        // or provide a critical element in making up the overall picture of "what the F happened...."
+        //
+        //         Then use those datapoints to identify what should be displayed on the lcd
+        //  ALso need to identify if (ever) after retrying "X" no of times, if the states do infact manage to 
+        //  change after the first attempt, i.e. are the retries in vain, or are more needed or less???
+        // ###########################################################################################
+
+need to implement a failed startup flag similar to subsequent 
+      disable triggers for a specific tool if it has failed to start more than X times in a row,
+            to stop the trigger looping if it is a trigger error that is causing the loop & to give the user time to resolve the issue with the gates before retrying the trigger
+      need to decide what to use as a button to accept errors are now resolved or something
+            button to re enable the triggering without having to reset and power cycle the device
+            >> * NOW REENABLES ALL INDIVIDUALLY DISABLED TRIGGERS OR THE MASTER TRIGGER DISABLE FLAG 
+                  >> should the master trigger disable flag be changed out to apply the individual disable flag to all tools, effectively doing the same thing without 2 implementations
+
+      # use 9 # as enable/disable (blue/red) which then free's up * to be "Next Page"
+      # need to re-enable the front nav buttons at some point
+
+
+            remvoed below from "StartExtractionValidate
+
+                    // THe intent of this check is valid, however where and how the implementation is applied is floored. at this point of the startup process, it should be querying what the "intended" gate configuration will be" otherwise it is redundant for many reasons before gates have been requested to move and this duplicates what the gate validation checks are also doing.
+        // but the above is actually incorrect because gate config is now being called prior to this function so 50/50 as above the intent is valid, but checking the proposed gate config against "all closed" proposal is sufficient. Due to validation that occurs on actual gate positions, as long as the intended config is not all closed, the regular validation will prevent that scenario.
+
+    //if (allGatesClosed(toolIndex))  {
+    //    DEBUG_ERROR(F("Halt, Achtung! All Gates are currently Closed, Cannot Start ** bogus"));
+    //    return;                                                                                             // 6/3/25 - Just uncommented this...
+    //}   
+
+
+0	1	2	3	4	5	6	7
+
+8	9	10	11	12	13	14	15	
+
+16	17	18	19	20	21	22	23
+
+###  SAWIE LED's ###
+
+gate grren/red
+
+cnc green/red
+
+saw green/red     
+
+            tool red means gate selected for that tool and not sleeping or?
+            tool green means tht tool extracting or starting / stopping
+
+
+need to do a review of the led indicators, step back and look at it from a different perspective... what do they represent, how to interpret them, what is required on screen or via the leds to make this better or easier... 
+
+
+## Notes ##
+
+***************************************************************************************************************************************************************
+
+Can remove the logic from sawie regrding logic of tool triggering as dustie is directing this now that it has full time current usage data, and it's easier to adjuts thresholds etc from dustie... 
+sawie should be more like "klipper" in that it runs firmware that simply sits there waiting for instructions there should be minimal config stored on it locally.
+
+***************************************************************************************************************************************************************
+
+looking at keypad_mc17 dynamic example you can specify 2 character maps, i.e. * or # can be used for shift functions.....
+      .... so Keypad can be gate control or.... tool control?????
+
+redesign case to be only number pad and in bench mounted with angled screen 
+
+Looping when tool start fails... still endlessly looping,
+      After Validation retry attempts fail, trigger disabling occurs & "Exceeded Number of unsuccessfull Tool startup Attempts"
+      & a new tool launch begins (i think) because the validation runs again     >>    How?      
+            = an AND between 2 conditions checking if a trigger was enabled and triggr wasnt disabled, was an OR...
+Timer's etc on display don't increment (they do function however)
+            = not using appropriate remaining time var... they were using the static Delay definition of each timer.
+
+Stats page would vanish after tool use, very quickly bcak to sensors page. but should have remained on stats.
+            = App_tool_running mode forced the DisplayPage var back to sensors, thus hiding stats.
+
+still no beeper/alarm seems to work... need a more specfic code project created to test
+
+need to validate the sonar code works per the test i originally did too
+
+FINE TUNE AND VALIDATE CURRENT SENSOR CALIBRATION FIGURES
+      (1500watt x "currentRatio") / sensor output amps = new ratio
+      (  6.25   x       21.875  ) / 7                  = 19
+      (0.7 * 15.556) / 1.94
+
+what is the gibberish on the ststs screen
+      >>>> Take photos to analyze later
+
+
+      By removing 1 gate, I have effectively free'd up 1 digit on the keypad... 
+
+
+dispStatusMsg only shows on the sensors page and on the running page (kinda)
+need more info on gate moves, status update when triggers enabled / disabled, 
+#*#*#*#*#*# basically feedbck confirming when a button has been pressed that the system has acknowl3edged it #*#*#*#*#*# 
